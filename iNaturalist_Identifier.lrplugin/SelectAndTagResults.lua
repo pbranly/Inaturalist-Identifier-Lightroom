@@ -197,15 +197,45 @@ local function showSelection(resultsString, photo)
 			local photoName = photo and photo:getFormattedMetadata("fileName") or "<unknown>"
 			logger.logMessage("[2.8] Preparing to add keywords to photo: " .. photoName)
 			catalog:withWriteAccessDo("Adding iNaturalist keywords", function()
-				local function getOrCreateKeyword(name)
-					for _, kw in ipairs(catalog:getKeywords()) do
-						if kw:getName() == name then
-							logger.logMessage("[2.8] Found existing keyword: " .. name)
-							return kw
+				-- Search the whole hierarchy: exact name first, then the Latin name.
+				-- Among several matches the deepest one wins.
+				local function latinOf(name)
+					local latin = name:match("%(([^()]+)%)%s*$") or name
+					return latin:lower()
+				end
+
+				local function findKeyword(name)
+					local wantedLatin = latinOf(name)
+					local exact, exactDepth = nil, 0
+					local byLatin, latinDepth = nil, 0
+					local function walk(list, depth)
+						for _, kw in ipairs(list) do
+							local kwName = kw:getName()
+							if kwName == name and depth > exactDepth then
+								exact, exactDepth = kw, depth
+							elseif latinOf(kwName) == wantedLatin and depth > latinDepth then
+								byLatin, latinDepth = kw, depth
+							end
+							walk(kw:getChildren(), depth + 1)
 						end
 					end
-					logger.logMessage("[2.8] Creating new keyword: " .. name)
-					return catalog:createKeyword(name, {}, true, nil, true)
+					walk(catalog:getKeywords(), 1)
+					-- A nested Latin match beats an exact match on the top level.
+					if exact and (exactDepth > 1 or latinDepth <= 1) then
+						return exact
+					end
+					return byLatin or exact
+				end
+
+				local function getOrCreateKeyword(name)
+					local found = findKeyword(name)
+					if found then
+						logger.logMessage("[2.8] Found existing keyword: " .. found:getName())
+						return found
+					end
+					logger.logMessage("[2.8] Creating new keyword under 'iNaturalist new': " .. name)
+					local parent = catalog:createKeyword("iNaturalist new", {}, false, nil, true)
+					return catalog:createKeyword(name, {}, true, parent, true)
 				end
 
 				for _, keyword in ipairs(selectedKeywords) do

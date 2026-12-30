@@ -49,4 +49,5 @@
 "$$$/iNat/TokenDialog/Instruction=Bitte fügen Sie Ihr iNaturalist-Token ein (24 Stunden gültig):"
 "$$$/iNat/TokenDialog/OpenPage=Token-Generierungsseite öffnen"
 "$$$/iNat/TokenDialog/Save=Token speichern"
-"$$$/iNat/TokenDialog/Saved=T
+"$$$/iNat/TokenDialog/Saved=Token erfolgreich gespeichert."
+"$$$/iNat/TokenDialog/Title=iNaturalist Token-Einrichtung"
